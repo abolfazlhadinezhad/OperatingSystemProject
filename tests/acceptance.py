@@ -132,6 +132,10 @@ def capacity(exe, phase, evidence):
             snapshot = '\n'.join(subprocess.check_output(cmd, text=True) for cmd in [['pstree','-p',str(creator)], ['ps','-eLf'], ['ss','-ltnp']])
             # Keep only application-owned ps/socket rows plus pstree; exclude unrelated processes.
             snapshot = '\n'.join(line for line in snapshot.splitlines() if 'library_phase' in line or line.startswith('State'))
+            snapshot = snapshot.replace(str(ROOT), '$PROJECT')
+            snapshot = re.sub(r'/tmp/library-acceptance-[^/\s]+', '<temporary-run>', snapshot)
+            snapshot = re.sub(r'^\S+(\s+\d+\s+\d+\s+\d+\s)', r'user\1', snapshot, flags=re.MULTILINE)
+            snapshot = '\n'.join(line.rstrip() for line in snapshot.splitlines()) + '\n'
             evidence.mkdir(parents=True, exist_ok=True); (evidence/f'phase{phase}-hierarchy.txt').write_text(snapshot)
             for sock in sockets[:3]: sock.sendall(b'unknown\n'); sock.settimeout(5); assert sock.recv(32).strip() == b'failure'
             fourth.settimeout(5); assert fourth.recv(32).strip() == b'failure'
@@ -174,11 +178,12 @@ def client_files(exe, phase):
     return 5
 
 def main():
-    parser=argparse.ArgumentParser(); parser.add_argument('--build-dir',default=str(ROOT/'build')); args=parser.parse_args()
+    parser=argparse.ArgumentParser(); parser.add_argument('--build-dir',default=str(ROOT/'build')); parser.add_argument('--evidence-dir'); args=parser.parse_args()
     count=0
     for phase in [1,2]:
         exe=(Path(args.build_dir)/f'library_phase{phase}').resolve()
-        for name, fn in [('functional T01-T16,T20-T24',lambda: functional(exe)), ('barrier-driven registration/lend race',lambda: race(exe)), ('capacity + actual hierarchy',lambda: capacity(exe,phase,ROOT/'docs/evidence')), ('files T17-T19 + signals + client hierarchy',lambda: client_files(exe,phase))]:
+        evidence=Path(args.evidence_dir) if args.evidence_dir else Path(args.build_dir)/'evidence'
+        for name, fn in [('functional T01-T16,T20-T24',lambda: functional(exe)), ('barrier-driven registration/lend race',lambda: race(exe)), ('capacity + actual hierarchy',lambda: capacity(exe,phase,evidence)), ('files T17-T19 + signals + client hierarchy',lambda: client_files(exe,phase))]:
             n=fn(); count+=n; print(f'PASS Phase {phase}: {name} ({n} assertions)',flush=True)
     print(f'ACCEPTANCE PASS: {count} grouped assertions; 2 phases; 0 failures')
 if __name__=='__main__': main()

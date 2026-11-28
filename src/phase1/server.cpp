@@ -71,8 +71,11 @@ int run_library(const Config& config, int ready_fd, int control_fd) {
     announce_ready(ready_fd, external.port); ::close(ready_fd);
     std::vector<pid_t> handlers; bool stopping = false;
     while (!interrupted && !stopping) {
-        pollfd fds[2]{{external.fd.get(), POLLIN, 0}, {control_fd, POLLIN, 0}};
-        int rc = ::poll(fds, 2, 100);
+        // Stop polling an already readable listener when full: queued connections
+        // otherwise cause a busy loop while waiting for a handler to exit.
+        int listener_fd = handlers.size() >= 3 ? -1 : external.fd.get();
+        pollfd fds[2]{{listener_fd, POLLIN, 0}, {control_fd, POLLIN, 0}};
+        int rc = ::poll(fds, 2, 10);
         if (rc < 0 && errno == EINTR) continue;
         if (rc < 0) throw std::runtime_error("library poll failed");
         if (fds[1].revents & (POLLIN | POLLHUP | POLLERR)) { stopping = true; continue; }
