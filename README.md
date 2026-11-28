@@ -32,4 +32,5 @@ Each `.txt` filename is the deterministic username. Lines are `Register`, `Regis
 The external newline-delimited TCP protocol is documented in [docs/networking_protocol.md](docs/networking_protocol.md). Architecture, synchronization, APIs, execution, testing, and phase comparison are in [docs/architecture.md](docs/architecture.md), [docs/synchronization.md](docs/synchronization.md), [docs/system_calls.md](docs/system_calls.md), [docs/execution_guide.md](docs/execution_guide.md), and [docs/testing.md](docs/testing.md). The shared log contains millisecond timestamps, phase, PID/PPID/TID, component, operation, result, and lock events. See [README.fa.md](README.fa.md) for the Persian guide.
 
 Course: OS 4041, NIT
-Instructor: Dr. Ali Gholami Rudi
+Instructor: Dr. Ali Gholami Rudi  
+Contact: gholamirudi@nit.ac.ir
