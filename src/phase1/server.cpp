@@ -41,12 +41,12 @@ void service_loop(int listener, bool users, const std::string& log_name) {
 std::string call_service(unsigned short port, const std::string& request) { return transact(port, request); }
 }
 void handle_request(int fd, const Config& config, unsigned short user_port, unsigned short book_port) {
-    (void)config;
     Fd client(fd);
     try {
         const auto request_line = receive_line(client.get());
         auto request = parse_request(request_line); std::string response = "failure";
         log_event("HANDLER", "REQUEST_RECEIVED", "operation=" + request.operation);
+        if (config.hold_ms) pause_interruptibly(config.hold_ms / 1000.0);
         if (request.valid && request.operation == "register_user") response = call_service(user_port, request_line);
         else if (request.valid && request.operation == "register_book") response = call_service(book_port, request_line);
         else if (request.valid && (request.operation == "lend_book" || request.operation == "return_book")) {
@@ -55,7 +55,7 @@ void handle_request(int fd, const Config& config, unsigned short user_port, unsi
         }
         send_line(client.get(), response);
         log_event("HANDLER", "REQUEST_COMPLETE", "operation=" + request.operation + " result=" + response);
-    } catch (const std::exception& e) { log_event("HANDLER", "ERROR", e.what()); }
+    } catch (const std::exception& e) { log_event("HANDLER", "PEER_ERROR", e.what()); }
 }
 int run_library(const Config& config, int ready_fd, int control_fd) {
     install_signals();
@@ -86,10 +86,15 @@ int run_library(const Config& config, int ready_fd, int control_fd) {
                 ::_exit(rc_child);
             }
             handlers.push_back(pid); client.reset();
+            log_event("LIBRARY", "HANDLER_START", "request=" + std::to_string(pid) + " active=" + std::to_string(handlers.size()));
+            if (handlers.size() == 3) log_event("LIBRARY", "CAPACITY_FULL", "active=3");
         }
         for (auto it = handlers.begin(); it != handlers.end();) {
             int status = 0; pid_t done = ::waitpid(*it, &status, WNOHANG);
-            if (done == *it) it = handlers.erase(it); else ++it;
+            if (done == *it) {
+                auto pid = *it; it = handlers.erase(it);
+                log_event("LIBRARY", "HANDLER_STOP", "request=" + std::to_string(pid) + " active=" + std::to_string(handlers.size()));
+            } else ++it;
         }
     }
     for (auto pid : handlers) ::kill(pid, SIGTERM);

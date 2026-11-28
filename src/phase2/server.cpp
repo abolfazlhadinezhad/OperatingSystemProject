@@ -3,51 +3,60 @@
 #include "common/net.hpp"
 #include "common/protocol.hpp"
 #include "common/tables.hpp"
+#include <atomic>
+#include <chrono>
 #include <mutex>
-#include <poll.h>
 #include <thread>
 #include <vector>
 
 namespace library {
-void handle_request(int fd, const Config&, unsigned short, unsigned short) {
+namespace {
+void serve(int fd, UsersTable& users, BooksTable& books, const Config& config, const std::string& correlation) {
     Fd client(fd);
     try {
         auto line = receive_line(client.get()); auto request = parse_request(line);
-        log_event("HANDLER_THREAD", "REQUEST_RECEIVED", "operation=" + request.operation);
-        // Tables live in this Library Process; execute() uses independent RW locks.
-        static UsersTable users; static BooksTable books;
+        log_event("HANDLER_THREAD", "REQUEST_RECEIVED", correlation + " operation=" + request.operation);
+        if (config.hold_ms) pause_interruptibly(config.hold_ms / 1000.0);
         auto response = execute(request, users, books);
         send_line(client.get(), response);
-        log_event("HANDLER_THREAD", "REQUEST_COMPLETE", "operation=" + request.operation + " result=" + response);
-    } catch (const std::exception& e) { log_event("HANDLER_THREAD", "ERROR", e.what()); }
+        log_event("HANDLER_THREAD", "REQUEST_COMPLETE", correlation + " operation=" + request.operation + " result=" + response);
+    } catch (const std::exception& e) { log_event("HANDLER_THREAD", "PEER_ERROR", correlation + " " + e.what()); }
+}
 }
 int run_library(const Config& config, int ready_fd, int control_fd) {
     install_signals(); auto external = listen_tcp(config.port);
-    log_event("LIBRARY", "START", "pid=" + std::to_string(::getpid()) + " architecture=threads");
-    announce_ready(ready_fd, external.port); ::close(ready_fd);
-    std::vector<std::thread> handlers; bool stopping = false;
-    while (!interrupted && !stopping) {
-        pollfd fds[2]{{external.fd.get(), POLLIN, 0}, {control_fd, POLLIN, 0}};
-        int rc = ::poll(fds, 2, 100);
-        if (rc < 0 && errno == EINTR) continue;
-        if (rc < 0) throw std::runtime_error("library poll failed");
-        if (fds[1].revents & (POLLIN | POLLHUP | POLLERR)) { stopping = true; continue; }
-        if (static_cast<int>(handlers.size()) < config.handlers) {
-            for (;;) {
-                if (static_cast<int>(handlers.size()) >= config.handlers) break;
-                auto client = accept_tcp(external.fd.get()); if (client.get() < 0) break;
-                const int fd = client.release();
-                handlers.emplace_back([fd, config] { handle_request(fd, config); });
-            }
-        }
-        // Join completed threads only after requests are done; handler capacity is bounded by joinable slots.
-        // A short request deadline keeps shutdown and capacity deterministic.
-        if (handlers.size() == static_cast<std::size_t>(config.handlers)) {
-            for (auto& thread : handlers) if (thread.joinable()) thread.join();
-            handlers.clear();
-        }
-    }
-    for (auto& thread : handlers) if (thread.joinable()) thread.join();
-    log_event("LIBRARY", "STOP", "threads_joined"); return 0;
+    UsersTable users; BooksTable books;
+    std::atomic<bool> stopping{false}; std::atomic<unsigned long> sequence{0}; std::atomic<bool> failed{false};
+    std::mutex capacity_mutex; int active = 0;
+    std::vector<std::thread> workers;
+    auto join = [&] { stopping = true; for (auto& thread : workers) if (thread.joinable()) thread.join(); };
+    try {
+        for (int index = 0; index < config.handlers; ++index) workers.emplace_back([&, index] {
+            try {
+                log_event("HANDLER_THREAD", "THREAD_START", "worker=" + std::to_string(index));
+                while (!stopping && !interrupted) {
+                    if (!readable(external.fd.get(), 50)) continue;
+                    auto client = accept_tcp(external.fd.get()); if (client.get() < 0) continue;
+                    auto correlation = "request=" + std::to_string(++sequence);
+                    {
+                        std::lock_guard<std::mutex> guard(capacity_mutex); ++active;
+                        log_event("LIBRARY", "HANDLER_START", correlation + " active=" + std::to_string(active));
+                        if (active == config.handlers) log_event("LIBRARY", "CAPACITY_FULL", "active=" + std::to_string(active));
+                    }
+                    serve(client.release(), users, books, config, correlation);
+                    {
+                        std::lock_guard<std::mutex> guard(capacity_mutex); --active;
+                        log_event("LIBRARY", "HANDLER_STOP", correlation + " active=" + std::to_string(active));
+                    }
+                }
+                log_event("HANDLER_THREAD", "THREAD_STOP", "worker=" + std::to_string(index));
+            } catch (...) { failed = true; stopping = true; }
+        });
+        log_event("LIBRARY", "START", "architecture=threads workers=" + std::to_string(config.handlers));
+        announce_ready(ready_fd, external.port); ::close(ready_fd);
+        while (!interrupted && !stopping) if (readable(control_fd, 50)) break;
+    } catch (...) { join(); throw; }
+    join(); log_event("LIBRARY", "ALL_JOINED", "threads=" + std::to_string(workers.size()));
+    log_event("LIBRARY", "STOP"); return failed ? 1 : 0;
 }
 }
