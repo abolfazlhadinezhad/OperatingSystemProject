@@ -1,0 +1,5 @@
+Phase 2 | Creator PID: 1186 | Scenario: <temporary-run>/scenarios-25
+Clients: 25 | Server: 127.0.0.1:42431 | Handler capacity: 3
+Log: <temporary-run>/run.log
+Total clients: 25 | Total requests: 225 | Successful requests: 111 | Expected failures: 114 | Unexpected failures: 0
+Duration: 0.076939 s | Shutdown: clean | Log: <temporary-run>/run.log

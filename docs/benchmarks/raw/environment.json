@@ -1,0 +1,17 @@
+{
+  "kernel": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "compiler": "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "seed": 4041,
+  "repetitions": 2,
+  "loads": [
+    1,
+    3,
+    5,
+    10,
+    25,
+    50,
+    100
+  ],
+  "build_dir": "build",
+  "method": "wall time includes creator startup/shutdown; request latency includes queue/network time; 9 requests per client; individual business outcomes depend on scheduling; no memory/CPU metric"
+}
