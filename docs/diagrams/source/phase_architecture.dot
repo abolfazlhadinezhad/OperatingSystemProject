@@ -1,0 +1,15 @@
+digraph PhaseArchitecture {
+  rankdir=LR; node [shape=box, style=rounded];
+  creator [label="Creator Process"];
+  library [label="Library Process\nTCP listener"];
+  user [label="Phase 1 User Service\nUsers Table"];
+  book [label="Phase 1 Book Service\nBooks Table"];
+  clients [label="Client processes / threads"];
+  handlers [label="Handlers\nprocesses (P1) / threads (P2)"];
+  creator -> library [label="fork + readiness pipe"];
+  creator -> clients [label="fork (P1) / one client process (P2)"];
+  library -> user [label="fork + TCP (P1)"];
+  library -> book [label="fork + TCP (P1)"];
+  clients -> library [label="newline TCP"];
+  library -> handlers [label="bounded capacity 3"];
+}
