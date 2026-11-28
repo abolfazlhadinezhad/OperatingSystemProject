@@ -1,0 +1,15 @@
+$ ./build/library_phase1 --scenario-dir scenarios/basic --log-file logs/manual_phase1.log
+Phase 1 | Creator PID: 416 | Scenario: /mnt/e/PROJECTS/OperatingSystemProject/scenarios/basic
+Clients: 2 | Server: 127.0.0.1:8080 | Handler capacity: 3
+Log: /mnt/e/PROJECTS/OperatingSystemProject/logs/manual_phase1.log
+Total clients: 2 | Total requests: 7 | Successful requests: 5 | Expected failures: 2 | Unexpected failures: 0
+Duration: 0.0875577 s | Shutdown: clean | Log: /mnt/e/PROJECTS/OperatingSystemProject/logs/manual_phase1.log
+returncode=0
+
+$ ./build/library_phase2 --scenario-dir scenarios/basic --log-file logs/manual_phase2.log
+Phase 2 | Creator PID: 429 | Scenario: /mnt/e/PROJECTS/OperatingSystemProject/scenarios/basic
+Clients: 2 | Server: 127.0.0.1:8080 | Handler capacity: 3
+Log: /mnt/e/PROJECTS/OperatingSystemProject/logs/manual_phase2.log
+Total clients: 2 | Total requests: 7 | Successful requests: 5 | Expected failures: 2 | Unexpected failures: 0
+Duration: 0.095102 s | Shutdown: clean | Log: /mnt/e/PROJECTS/OperatingSystemProject/logs/manual_phase2.log
+returncode=0

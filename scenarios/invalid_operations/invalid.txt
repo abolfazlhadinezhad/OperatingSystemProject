@@ -1,0 +1,4 @@
+Register
+Sleep nope
+Lend Missing_Book
+Unknown command

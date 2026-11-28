@@ -1,0 +1,8 @@
+digraph RW {
+  rankdir=LR; node [shape=box, style=rounded];
+  readers [label="Reader threads\nshared_lock"];
+  writer [label="Writer thread\nunique_lock"];
+  lock [label="std::shared_mutex\nUsers or Books", shape=ellipse];
+  table [label="Consistent table state"];
+  readers -> lock; writer -> lock; lock -> table;
+}

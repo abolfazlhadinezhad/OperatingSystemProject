@@ -1,0 +1,9 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {"name":"debug","generator":"Ninja","binaryDir":"${sourceDir}/build","cacheVariables":{"CMAKE_BUILD_TYPE":"Debug"}},
+    {"name":"release","generator":"Ninja","binaryDir":"${sourceDir}/build-release","cacheVariables":{"CMAKE_BUILD_TYPE":"Release"}},
+    {"name":"asan","inherits":"debug","binaryDir":"${sourceDir}/build-asan","cacheVariables":{"ENABLE_SANITIZERS":"ON"}},
+    {"name":"tsan","inherits":"debug","binaryDir":"${sourceDir}/build-tsan","cacheVariables":{"ENABLE_TSAN":"ON"}}
+  ]
+}
